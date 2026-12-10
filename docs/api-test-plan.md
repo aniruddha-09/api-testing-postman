@@ -2,8 +2,8 @@
 
 > **Project:** Restful-Booker API Test Suite  
 > **Author:** Aniruddha Yadav  
-> **Date:** October 2026  
-> **Version:** 1.0  
+> **Date:** 10 December 2026  
+> **Version:** 1.1  
 > **API Under Test:** https://restful-booker.herokuapp.com  
 > **API Documentation:** https://restful-booker.herokuapp.com/apidoc/index.html
 
@@ -87,26 +87,34 @@ The following test types are **explicitly excluded** to respect the shared publi
 | `token` | Set dynamically by the Auth test script |
 | `bookingId` | Set dynamically by the Create test script |
 
-> **[TODO: fill in Postman version used during test execution]**  
-> **[TODO: fill in Node.js version (run `node --version`)]**  
-> **[TODO: fill in operating system and version]**
+I executed this plan from the command line. I did not run the collection in Postman Desktop, so I am not recording a Postman Desktop version. The collection file is Postman Collection v2.1.0, and Newman is what ran it.
+
+| Tool | Version I ran |
+|------|----------------|
+| Newman | 6.2.3 (`npx newman --version`) |
+| newman-reporter-htmlextra | 1.23.1 |
+| Node.js | v22.24.0 (`node --version`) |
+| npm | 10.9.9 |
+| Operating system | Ubuntu 24.04.5 LTS, kernel 6.18.67+, x86_64 |
+
+The run was `npm run test:report` on 10 December 2026. Result: 33 requests, 136 assertions, 0 failures, 887 ms. `GET /ping` returned 201.
 
 ---
 
 ## 5. Entry Criteria
 
-- [ ] API is reachable (`GET /ping` returns 201)
-- [ ] Environment file is imported into Postman (or passed to Newman via `-e`)
-- [ ] Newman and newman-reporter-htmlextra are installed (`npm install`)
-- [ ] Valid credentials are confirmed (`admin` / `password123`)
+- [x] API is reachable (`GET /ping` returned 201 on 10 December 2026)
+- [x] Environment file passed to Newman with `-e environments/restful-booker.postman_environment.json`
+- [x] Newman 6.2.3 and newman-reporter-htmlextra 1.23.1 installed (`npm install`)
+- [x] Credentials `admin` / `password123` returned a token from `POST /auth`
 
 ## 6. Exit Criteria
 
-- [ ] All positive/happy-path tests pass
-- [ ] All negative tests assert the expected error codes (even if the API behaviour differs from REST ideal)
-- [ ] HTML report is generated in `reports/`
-- [ ] Findings documented in `docs/findings.md`
-- [ ] Placeholder `[TODO]` items are filled in after execution
+- [x] All positive/happy-path tests passed (136/136 assertions, 0 failures)
+- [x] Negative tests assert the codes I observed, including 500 for invalid create bodies, 418 for `Accept: text/plain`, and 403 for missing or invalid auth
+- [x] HTML report generated at `reports/newman-report.html`
+- [x] Findings written in `docs/findings.md` from this run
+- [x] The tool, Node.js, and OS placeholders in this plan are filled in above
 
 ---
 
