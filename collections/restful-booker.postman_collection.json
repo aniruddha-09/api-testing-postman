@@ -142,7 +142,7 @@
                   "    var json = pm.response.json();",
                   "    if (json.token) {",
                   "        pm.environment.set('token', json.token);",
-                  "        console.log('Token saved to environment: ' + json.token);",
+                  "        console.log('Token saved to environment.');",
                   "    }",
                   "}"
                 ]
@@ -296,6 +296,104 @@
                   "    var body = pm.response.text().toLowerCase();",
                   "    pm.expect(body).to.not.include('stacktrace');",
                   "    pm.expect(body).to.not.include('exception');",
+                  "});",
+                  "",
+                  "pm.test('Response time is under 3000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth — Unknown Username",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"not-a-user\",\n    \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth"]
+            },
+            "description": "Negative: username that is not the practice account. Checks that a bad username is rejected the same way as a bad password, and that no token is issued."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 (unknown username is treated as bad credentials)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body is exactly {\\\"reason\\\":\\\"Bad credentials\\\"} and has no token', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.eql({ reason: 'Bad credentials' });",
+                  "    pm.expect(json).to.not.have.property('token');",
+                  "});",
+                  "",
+                  "pm.test('Submitted password is not echoed', function () {",
+                  "    pm.expect(pm.response.text()).to.not.include('password123');",
+                  "});",
+                  "",
+                  "pm.test('Response time is under 3000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth — Missing Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth"]
+            },
+            "description": "Negative: password field omitted. Expects the same bad-credentials response as other auth failures, with no token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 (missing password is treated as bad credentials)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body is exactly {\\\"reason\\\":\\\"Bad credentials\\\"} and has no token', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.eql({ reason: 'Bad credentials' });",
+                  "    pm.expect(json).to.not.have.property('token');",
+                  "});",
+                  "",
+                  "pm.test('Response time is under 3000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
                   "});"
                 ]
               }
@@ -498,7 +596,7 @@
                   "// The ideal REST response would be 400 Bad Request, but this API",
                   "// may return 200 or 500 depending on its internal validation.",
                   "// We assert: either a 4xx error OR a 200 with the field blank/null.",
-                  "pm.test('Response indicates missing field is handled (not a 5xx server crash)', function () {",
+                  "pm.test('Missing firstname returns 200, 400, 422, or 500', function () {",
                   "    pm.expect(pm.response.code).to.be.oneOf([200, 400, 422, 500]);",
                   "});",
                   "",
@@ -541,7 +639,7 @@
                   "// NOTE: Restful-Booker may accept wrong types silently (coerce them)",
                   "// or return a 400/500. The ideal REST behavior is 400.",
                   "// We verify the API does not crash and no internal errors are exposed.",
-                  "pm.test('API does not return an unhandled 5xx for wrong types', function () {",
+                  "pm.test('Wrong types do not return 502 or 504', function () {",
                   "    pm.expect(pm.response.code).to.not.equal(502);",
                   "    pm.expect(pm.response.code).to.not.equal(504);",
                   "});",
@@ -584,7 +682,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "// Empty body should be rejected. API may return 400 or 200 depending on validation.",
-                  "pm.test('Empty body does not cause an unhandled 5xx crash', function () {",
+                  "pm.test('Empty body does not return 502 or 504', function () {",
                   "    pm.expect(pm.response.code).to.not.equal(502);",
                   "    pm.expect(pm.response.code).to.not.equal(504);",
                   "});",
@@ -720,6 +818,49 @@
                   "",
                   "pm.test('Booking totalprice matches created value (150)', function () {",
                   "    pm.expect(pm.response.json().totalprice).to.equal(150);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /booking/{{bookingId}} — Accept text/plain (expect 418)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["booking", "{{bookingId}}"]
+            },
+            "description": "Negative: GET a booking that exists, but ask for text/plain. The API documents Accept as application/json or application/xml. With text/plain it returns 418."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 418 when Accept is text/plain', function () {",
+                  "    pm.response.to.have.status(418);",
+                  "});",
+                  "",
+                  "pm.test('Body is exactly I\\'m a Teapot', function () {",
+                  "    pm.expect(pm.response.text()).to.equal(\"I'm a Teapot\");",
+                  "});",
+                  "",
+                  "pm.test('Content-Type is text/plain', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/plain');",
+                  "});",
+                  "",
+                  "pm.test('Response time is under 3000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
                   "});"
                 ]
               }
@@ -887,7 +1028,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["booking", "{{bookingId}}"]
             },
-            "description": "Full update of the created booking. Auth via Cookie: token={{token}}."
+            "description": "Full update of the created booking. Auth via the Cookie token saved by POST /auth."
           },
           "event": [
             {
@@ -1027,6 +1168,57 @@
                   "",
                   "pm.test('Updated firstname matches request (BasicAuthFirst)', function () {",
                   "    pm.expect(pm.response.json().firstname).to.equal('BasicAuthFirst');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /booking/{{bookingId}} — Bearer Token Rejected",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"firstname\": \"BearerShouldFail\",\n    \"lastname\": \"Rejected\",\n    \"totalprice\": 1,\n    \"depositpaid\": false,\n    \"bookingdates\": {\n        \"checkin\": \"2026-01-01\",\n        \"checkout\": \"2026-01-02\"\n    },\n    \"additionalneeds\": \"None\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["booking", "{{bookingId}}"]
+            },
+            "description": "Auth negative: send the valid token in an Authorization: Bearer header. The API expects a Cookie token or Basic auth, and should reject Bearer without changing the booking."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 when the token is sent as Bearer', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Body is exactly Forbidden', function () {",
+                  "    pm.expect(pm.response.text()).to.equal('Forbidden');",
+                  "});",
+                  "",
+                  "pm.test('Response time is under 3000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
                   "});"
                 ]
               }
@@ -1295,6 +1487,57 @@
                 "exec": [
                   "pm.test('Status code is 403 Forbidden (no auth PATCH)', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Response time is under 3000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /booking/1 — Invalid Token",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token=invalidtoken123"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"firstname\": \"ShouldNotApply\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["booking", "1"]
+            },
+            "description": "Auth negative: PATCH with a fake cookie token. Uses booking id 1 only to hit the auth gate; the request must be rejected and must not update the booking."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden (invalid token PATCH)', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Body is exactly Forbidden', function () {",
+                  "    pm.expect(pm.response.text()).to.equal('Forbidden');",
+                  "});",
+                  "",
+                  "pm.test('Response time is under 3000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
                   "});"
                 ]
               }

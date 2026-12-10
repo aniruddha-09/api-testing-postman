@@ -14,8 +14,8 @@
   ],
   "scripts": {
     "test": "newman run collections/restful-booker.postman_collection.json -e environments/restful-booker.postman_environment.json",
-    "test:report": "newman run collections/restful-booker.postman_collection.json -e environments/restful-booker.postman_environment.json -r cli,htmlextra --reporter-htmlextra-export reports/newman-report.html",
-    "test:data": "newman run collections/restful-booker.postman_collection.json -e environments/restful-booker.postman_environment.json --iteration-data data/bookings.csv -r cli,htmlextra --reporter-htmlextra-export reports/newman-data-report.html"
+    "test:report": "newman run collections/restful-booker.postman_collection.json -e environments/restful-booker.postman_environment.json -r cli,htmlextra --reporter-htmlextra-export reports/newman-report.html --reporter-htmlextra-skipHeaders \"Cookie,Authorization\" --reporter-htmlextra-hideResponseBody \"POST /auth — Valid Credentials\"",
+    "test:data": "newman run collections/restful-booker.postman_collection.json -e environments/restful-booker.postman_environment.json --iteration-data data/bookings.csv -r cli,htmlextra --reporter-htmlextra-export reports/newman-data-report.html --reporter-htmlextra-skipHeaders \"Cookie,Authorization\" --reporter-htmlextra-hideResponseBody \"POST /auth — Valid Credentials\""
   },
   "devDependencies": {
     "newman": "^6",
@@ -26,6 +26,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/aniruddhayadav12/api-testing-postman"
+    "url": "https://github.com/aniruddha-09/api-testing-postman"
   }
 }

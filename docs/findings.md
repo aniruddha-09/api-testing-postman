@@ -1,146 +1,159 @@
 # API Findings — Restful-Booker
 
-> **Author:** Aniruddha Yadav  
-> **Date:** October 2026  
-> **API:** https://restful-booker.herokuapp.com  
-> **Status:** Placeholder — fill in after the first real run
+> **Author:** Aniruddha Yadav
+> **Date:** 10 December 2026
+> **API:** https://restful-booker.herokuapp.com
+> **Runner:** Newman 6.2.3, one iteration, no CSV data
+> **Result:** 33 requests, 136 assertions, 0 failures
+
+This file records what I saw on 10 December 2026. The numbers in the Newman section come from `npm run test:report`. The last section is a separate set of single requests I sent the same day, outside the collection. I am not repeating an older write-up.
+
+I also read the published apidoc data at `https://restful-booker.herokuapp.com/apidoc/api_data.js` so I could tell a documented example apart from something the file never mentions.
 
 ---
 
-## How to Use This Document
+## Newman run
 
-This guide explains how to separate and document three distinct types of findings:
+| Item | Observed |
+|------|----------|
+| Command | `npm run test:report` |
+| Iterations | 1 |
+| Requests | 33 |
+| Assertions | 136, all passed |
+| Duration | 887 ms |
+| Response time | average 7 ms, minimum 5 ms, maximum 50 ms |
+| Data received | 22.83 kB |
+| Booking created and deleted | `796` (Wilburn Hilpert) |
 
-### (a) Documented API Behaviour
-**What it is:** Anything the API does that is explicitly described in the official docs (https://restful-booker.herokuapp.com/apidoc/index.html) — even if it differs from REST conventions.
+`GET /ping` was the slowest call, at 50 ms. Every other request in the log was between 5 ms and 9 ms. The collection asserts `pm.response.responseTime < 3000` on every request. That budget held, with a wide margin, on this run. I did not see a slow first call beyond that 50 ms ping.
 
-**How to write it up:**
-> "According to the documentation, `DELETE /booking/:id` returns **201 Created** (not 204 No Content). This is the documented, expected behaviour of this API and is not a defect."
-
-Use this category for things like:
-- The auth endpoint returning 200 with `{"reason": "Bad credentials"}` instead of 401.
-- DELETE returning 201 instead of 204.
-- The API using a token-in-cookie pattern rather than a Bearer token.
-
----
-
-### (b) What I Observed
-**What it is:** What actually happened when you ran the test — whether it matched the docs or not.
-
-**How to write it up:**
-> "When sending `POST /auth` with an empty body `{}`, the API returned **200** with `{"reason": "Bad credentials"}`. This matches the documented pattern for invalid credentials."
-
-Or:
-> "When sending `GET /booking/abc` (non-numeric ID), the API returned **404** rather than **400**. The docs do not specify the error code for this case."
-
-Use this category for:
-- Exact HTTP status codes received.
-- Exact response bodies received.
-- Response times observed.
-- Any behaviour not covered by the docs.
+The auth script saves the token and logs only that it was saved. The HTML report omits `Cookie` and `Authorization` headers and hides the body of the successful auth response, so the report does not contain the token.
 
 ---
 
-### (c) What I Think Is a Defect
-**What it is:** A difference between the documented behaviour and what was observed, OR a behaviour (even if undocumented) that is clearly a problem (e.g., a 500, a stack trace leak, a successful unauthenticated mutation).
+## 1. Behaviour that matches the apidoc examples
 
-**How to write it up:**
-> **DEF-001 | Severity: Low**  
-> **Title:** Missing required field `firstname` in POST /booking does not return 400  
-> **Steps to reproduce:** Send `POST /booking` with all fields except `firstname`.  
-> **Expected (docs/REST):** 400 Bad Request with an error message.  
-> **Actual:** 200 OK with a booking created (firstname field is empty string or null).  
-> **Impact:** Invalid data can be persisted.  
-> **Note:** This may be intentional for a practice API.
+**Ping returns 201.** `GET /ping` returned **201 Created**, body `Created`, `Content-Type: text/plain; charset=utf-8`. The apidoc example for Ping is `HTTP/1.1 201 Created`, with the text "Default HTTP 201 response". The field group in that file is labeled "Success 200", and the example is 201. The wire response matched the example.
 
----
+**Create, read, update, and partial update return 200 with the booking.** `POST /booking` for the happy path returned **200** and:
 
-## Section 1 — Behaviours That Differ from REST Best Practice
+```json
+{"bookingid":796,"booking":{"firstname":"Wilburn","lastname":"Hilpert","totalprice":150,"depositpaid":true,"bookingdates":{"checkin":"2025-01-15","checkout":"2025-01-20"},"additionalneeds":"Breakfast"}}
+```
 
-> **Run date:** 2026-10-08 | Booking ID created: 626 | Total assertions: 112/112 passed
+`GET /booking/796` with `Accept: application/json` returned **200** and the same booking without the `bookingid` wrapper. `totalprice` was 150 and `depositpaid` was true. The JSON schema assertions passed.
 
-| # | Endpoint | Method | Observed Behaviour | REST Best Practice | Notes |
-|---|----------|--------|--------------------|--------------------|-------|
-| B-001 | `/auth` | POST | Returns **200 OK** with `{"reason":"Bad credentials"}` for wrong/missing credentials | Should return **401 Unauthorized** | Documented behaviour of this practice API — not a defect per its own docs |
-| B-002 | `/booking/:id` | DELETE | Returns **201 Created** (body: `"Created"`) on successful delete | Should return **204 No Content** | Documented behaviour — noted as non-standard in every test comment |
-| B-003 | `/booking` | GET | Returns **200 OK** when `Accept: application/xml` is sent; ignores the header and returns JSON | Should return **406 Not Acceptable** | API does not honour the `Accept` header |
-| B-004 | `/ping` | GET | Returns **201 Created** with body `"Created"` | A health check should return **200 OK** with no or meaningful body | Documented behaviour; the body `"Created"` is the same as the DELETE success body |
+`PUT /booking/796` with the cookie token returned **200** and `firstname` `UpdatedFirst`, `lastname` `UpdatedLast`, `totalprice` 250, `depositpaid` false. `PATCH /booking/796` then returned **200** with `firstname` `PatchedFirst`, `totalprice` 99, and `lastname` still `UpdatedLast`. `PUT` with `Authorization: Basic` for `admin:password123` returned **200** and `firstname` `BasicAuthFirst`.
+
+**Delete returns 201.** `DELETE /booking/796` with the cookie token returned **201 Created**, body `Created`, `Content-Type: text/plain; charset=utf-8`. The apidoc example for DeleteBooking is `HTTP/1.1 201 Created`, again under a field group labeled "Success 200", with the text "Default HTTP 201 response". The following `GET /booking/796` with `Accept: application/json` returned **404 Not Found**, body `Not Found`.
+
+**Cookie and Basic auth are the documented credentials.** The apidoc lists `Cookie: token=<token>` and `Authorization: Basic ...` on update and delete. Both succeeded on booking 796, as above.
+
+**Filtered list.** `GET /booking?firstname=Wilburn&lastname=Hilpert` returned **200** and `[{"bookingid":796}]`.
+
+**Price 0 is stored.** `POST /booking` with `totalprice` 0 and `additionalneeds` `""` returned **200**. The body had `bookingid` 797 and `totalprice` 0. The suite does not delete this booking; I deleted 797 after the run.
 
 ---
 
-## Section 2 — Defects
+## 2. Status codes that are unusual, and what the apidoc says
 
-> **Run date:** 2026-10-08 | All 112 assertions passed in this run.
+| # | Call | What I got | What the apidoc file says |
+|---|------|------------|---------------------------|
+| B-001 | `POST /auth` with a wrong password, an empty object, a missing username, a missing password, or username `not-a-user` | **200** and exactly `{"reason":"Bad credentials"}`. No `token` field. The password was not in the body. | CreateToken's only example is **200** with a `token`. The file has no error example and no "Bad credentials" text. |
+| B-002 | `DELETE /booking/796` with a valid cookie | **201**, body `Created` | The example is `HTTP/1.1 201 Created`. A typical delete would use 204. This API's example is 201, and that is what I received. |
+| B-003 | `GET /ping` | **201**, body `Created` | The example is `HTTP/1.1 201 Created`. Same body text as a successful delete. |
+| B-004 | `GET /booking/796` with `Accept: text/plain` | **418 I'm a teapot**, body `I'm a Teapot`, `Content-Type: text/plain; charset=utf-8` | GetBooking says `Accept` may be `application/json` or `application/xml`. The file does not mention 418. |
+| B-005 | `GET /booking` with `Accept: application/xml` | **200**, body is a JSON array of `{bookingid}`, `Content-Type: application/json; charset=utf-8`. Newman reported this call at 10.74 kB. | GetBookingIds' example is a JSON array and **200**. The list call kept returning JSON when I asked for XML. |
+| B-006 | `PUT /booking/796` with `Authorization: Bearer <the token from POST /auth>` and no cookie | **403**, body `Forbidden`, `Content-Type: text/plain; charset=utf-8` | UpdateBooking documents Cookie and Basic. It does not document Bearer. |
+| B-007 | `PUT`, `PATCH`, and `DELETE` on `/booking/1` with no auth, and the same calls with cookie `token=invalidtoken123` | **403**, body `Forbidden` | The apidoc describes the auth headers and does not include a 403 example. Every unauthenticated or bad-token mutation in the suite returned 403. |
 
----
-
-**DEF-001**
-- **Severity:** Medium
-- **Title:** Missing required field in `POST /booking` causes 500 Internal Server Error instead of 400
-- **Endpoint:** `POST /booking`
-- **Steps to Reproduce:**
-  1. Send `POST /booking` with a valid JSON body but omit the `firstname` field.
-- **Expected Result:** 400 Bad Request with a descriptive validation error.
-- **Actual Result (run 2026-10-08):** **500 Internal Server Error** — the server crashes rather than validating input.
-- **Impact:** In a production system, this would expose internal server errors and could be used to probe the API for vulnerabilities. In this practice API, it is harmless but notable.
-- **Evidence:** API-008 | Newman run 2026-10-08.
+`GET /booking/999999999` and `GET /booking/abc` both returned **404**, body `Not Found`, `Content-Type: text/plain; charset=utf-8`. No stack trace.
 
 ---
 
-**DEF-002**
-- **Severity:** Medium
-- **Title:** Wrong data types in `POST /booking` body causes 500 instead of 400/422
-- **Endpoint:** `POST /booking`
-- **Steps to Reproduce:**
-  1. Send `POST /booking` with `firstname` as a number, `totalprice` as a string, `depositpaid` as a string.
-- **Expected Result:** 400 or 422 Unprocessable Entity with type validation errors.
-- **Actual Result (run 2026-10-08):** **500 Internal Server Error**
-- **Impact:** Same as DEF-001 — a production API should validate types and return structured errors.
-- **Evidence:** API-009 | Newman run 2026-10-08.
+## 3. Defects
+
+These are cases where the server answered **500** with a plain-text body, or stored input that a booking API would normally reject. The suite's assertions allow 500 on the three create failures so the run stays green while the behaviour is still visible in the report. The test titles now say that. An earlier title claimed the missing-field call was not a 5xx response; the call was a 500, and I renamed the test to match the assertion.
+
+**DEF-001 — Medium**
+- **Title:** `POST /booking` without `firstname` returns 500
+- **Request:** JSON body with `lastname`, `totalprice`, `depositpaid`, and `bookingdates`, and no `firstname`
+- **Response:** **500 Internal Server Error**, body `Internal Server Error`, `Content-Type: text/plain; charset=utf-8`, 7 ms
+- **What I expected from a validating API:** 400 with a field error
+- **What I checked:** the body does not contain `stacktrace` or `exception`. It is only that one sentence.
+- **Evidence:** Newman request "POST /booking — Missing Required Field (firstname)"
+
+**DEF-002 — Medium**
+- **Title:** Wrong JSON types on `POST /booking` return 500
+- **Request:** `firstname` as a number, `lastname` as a boolean, `totalprice` as the string `notanumber`, `depositpaid` as the string `yes`, dates `not-a-date` and `also-not-a-date`, `additionalneeds` null
+- **Response:** **500**, body `Internal Server Error`, `text/plain`, 5 ms
+- **Evidence:** Newman request "POST /booking — Wrong Data Types"
+
+**DEF-003 — Medium**
+- **Title:** `POST /booking` with `{}` returns 500
+- **Response:** **500**, body `Internal Server Error`, `text/plain`, 6 ms
+- **Evidence:** Newman request "POST /booking — Empty Body"
+
+**DEF-004 — Low**
+- **Title:** A 1006-character `firstname` is stored
+- **Request:** `firstname` of 1006 `A` characters, other fields valid
+- **Response:** **200**. Booking id **803**. The response `firstname` was 1006 `A` characters, the same string I sent.
+- **Evidence:** Newman request "POST /booking — Very Long String in Name Field". I deleted 803 after the run.
+
+**DEF-005 — Low**
+- **Title:** `POST /booking` stores names that include `<`, `>`, `&`, quotes, and punctuation
+- **Response:** **200**, booking id **804**:
+
+```json
+{"firstname":"Test<>&\"';","lastname":"Special!@#$%^*()","totalprice":50,"depositpaid":false}
+```
+
+- The characters came back as sent. The body had no stack trace.
+- **Evidence:** Newman request "POST /booking — Special Characters in Name". I deleted 804 after the run.
 
 ---
 
-**DEF-003**
-- **Severity:** Low
-- **Title:** Empty body `{}` in `POST /booking` causes 500 instead of 400
-- **Endpoint:** `POST /booking`
-- **Steps to Reproduce:**
-  1. Send `POST /booking` with body `{}`.
-- **Expected Result:** 400 Bad Request.
-- **Actual Result (run 2026-10-08):** **500 Internal Server Error**
-- **Evidence:** API-010 | Newman run 2026-10-08.
+## 4. Other observations from the same Newman run
+
+**OBS-001.** Successful auth returned **200** and a JSON object whose only field was `token`, a non-empty string, `Content-Type: application/json; charset=utf-8`. The five failure calls in section B-001 all returned the same `{"reason":"Bad credentials"}` object. The API did not tell me whether the username or the password was the problem.
+
+**OBS-002.** `GET /booking` with `Accept: application/json` returned **200**, `Content-Type: application/json`, and a non-empty array of `{bookingid: number}`. Newman reported that call at 10.71 kB. The array included `bookingid` 1.
+
+**OBS-003.** After the cookie update and the partial update, Basic auth replaced the booking with `BasicAuthFirst` / `BasicAuthLast` / `totalprice` 175. The Bearer call that followed returned 403 and a `Forbidden` body, not a booking. `DELETE` of 796 then returned 201, and `GET` returned 404, so the booking was still there to delete after the Bearer call.
+
+**OBS-004.** Ping and a successful delete share the status **201**, the body `Created`, and `Content-Type: text/plain; charset=utf-8`.
+
+**OBS-005.** On an earlier run the same day, `POST /booking` returned booking id **4847** and `GET /booking` had a JSON body of 62,180 bytes. On the final run, create returned **796** and the list call was 10.71 kB, with low ids including 1. The shared dataset changed between those two runs. I am treating the final run as the one this file describes.
 
 ---
 
-**DEF-004**
-- **Severity:** Low
-- **Title:** Very long string (1000+ chars) in `firstname` is accepted and stored without truncation or error
-- **Endpoint:** `POST /booking`
-- **Steps to Reproduce:**
-  1. Send `POST /booking` with `firstname` containing 1000 identical characters.
-- **Expected Result:** 400 or 413 with input length validation error.
-- **Actual Result (run 2026-10-08):** **200 OK** — booking created, 1000-char firstname stored (1.94kB response body).
-- **Impact:** Could lead to storage bloat in a production system.
-- **Evidence:** API-027 | Newman run 2026-10-08.
+## 5. Requests I sent outside the collection
+
+I sent these one at a time on 10 December 2026, then deleted any booking they created. They are not assertions in the suite.
+
+| Request | Response |
+|---------|----------|
+| `GET /booking/{id}` on a booking I had just created, with no `Accept` header | **418**, body `I'm a Teapot`, `text/plain` |
+| Same booking, `Accept: */*` | **200**, JSON booking, `application/json` |
+| Same booking, `Accept: application/xml` | **200**, an XML `<booking>` document, `Content-Type: text/html; charset=utf-8` |
+| Same booking, `Accept: text/plain` | **418**, body `I'm a Teapot` (this one is also in the suite) |
+| `GET /booking` with no `Accept` header | **200**, JSON array |
+| `GET /booking/999999999` with no `Accept` header | **404**, body `Not Found` (not 418) |
+| `GET /booking/0` and `GET /booking/-1` with `Accept: application/json` | **404**, body `Not Found` |
+| `POST /auth` with `{"username":"","password":""}` | **200**, `{"reason":"Bad credentials"}` |
+| `POST /auth` with a `text/plain` body | **200**, `{"reason":"Bad credentials"}` |
+| `GET /auth` | **404**, body `Not Found` |
+| `POST /booking` with `totalprice` `-1` | **200**, and the returned `totalprice` was `-1` |
+| `POST /booking` with `checkin` `2026-12-10` and `checkout` `2026-12-01` | **200**, and both dates were stored as sent |
+| `POST /booking` with `totalprice` `10.5` | **200**, and the returned `totalprice` was `10` |
+| `POST /booking` with `bookingdates` null, and another with `bookingdates` omitted | **500**, body `Internal Server Error` |
+| `DELETE /booking/999999999` and `DELETE /booking/0` with a valid cookie token | **405**, body `Method Not Allowed`, `text/plain` |
+| `DELETE /booking/999999998` with no auth | **403**, body `Forbidden` |
+
+The 405 is the one I want to remember. A valid token does not turn a missing id into a 404 on delete. The call is rejected as **405 Method Not Allowed**. The same delete without a token is **403**, so the auth check runs first.
+
+The `10.5` → `10` result is silent truncation. I sent a JSON number with a fraction and the booking I got back had the integer 10.
 
 ---
 
-## Section 3 — Observations
-
-> **Run date:** 2026-10-08 | Booking created with ID 626 | API deleted, verified gone.
-
-**OBS-001:** `GET /ping` returns body `"Created"` — the same text returned by `DELETE /booking/:id`. These two unrelated endpoints share a response body, which is confusing but harmless in this practice context.
-
-**OBS-002:** Cold start on Heroku free tier was observed — the first request (`GET /ping`) took **727 ms**, while all subsequent requests averaged **207 ms**. This is expected behaviour for a free-tier dyno.
-
-**OBS-003:** `GET /booking/abc` (non-numeric ID) returns **404 Not Found** rather than **400 Bad Request**. The API routes invalid path segments to 404 rather than distinguishing between "not found" and "invalid format".
-
-**OBS-004:** `POST /auth` returns 200 with `{"reason": "Bad credentials"}` for *all* auth failure cases — empty body, missing field, and wrong password all produce the same response. This means the API gives no hint about what specifically failed, which is actually a security best practice (avoiding username enumeration).
-
-**OBS-005:** The API accepts special characters (`<>&"';!@#$%`) in `firstname` and `lastname` fields and stores them verbatim (200 OK). There is no HTML encoding or sanitisation visible in the response. This would be a concern in a production system rendering these values in a browser (XSS risk).
-
-**OBS-006:** Very long strings (~1000 characters) are accepted in `firstname` without any length validation. The response body was 1.94kB vs the typical ~900B for a normal booking response, confirming the full string was stored.
-
----
-
-*This document is part of the Restful-Booker API testing portfolio by Aniruddha Yadav.*
+*Observed against https://restful-booker.herokuapp.com on 10 December 2026. HTML report: `reports/newman-report.html`.*
